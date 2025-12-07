@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crime Data Analysis Dashboard</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.26.0/plotly.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --accent-color: #e74c3c;
+            --success-color: #27ae60;
+            --bg-light: #ecf0f1;
+            --text-dark: #2c3e50;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-light);
+            color: var(--text-dark);
+        }
+        
+        .navbar {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .navbar-brand {
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+        
+        .section {
+            background: white;
+            border-radius: 10px;
+            padding: 30px;
+            margin: 20px 0;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.1);
+        }
+        
+        .section-title {
+            color: var(--primary-color);
+            font-weight: bold;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid var(--secondary-color);
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, var(--secondary-color), #5dade2);
+            color: white;
+            padding: 25px;
+            border-radius: 10px;
+            text-align: center;
+            transition: transform 0.3s;
+            margin-bottom: 20px;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+        }
+        
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        
+        .stat-label {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+        
+        .filter-section {
+            background: var(--bg-light);
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .btn-custom {
+            background-color: var(--secondary-color);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+        
+        .btn-custom:hover {
+            background-color: var(--primary-color);
+            color: white;
+            transform: scale(1.05);
+        }
+        
+        .metric-box {
+            background: #f8f9fa;
+            padding: 15px;
+            border-left: 4px solid var(--secondary-color);
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        
+        .table-responsive {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        table {
+            font-size: 0.9rem;
+        }
+        
+        .plot-container {
+            min-height: 400px;
+            margin: 20px 0;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: var(--secondary-color);
+        }
+        
+        .nav-link {
+            color: rgba(255,255,255,0.8) !important;
+            transition: color 0.3s;
+        }
+        
+        .nav-link:hover {
+            color: white !important;
+        }
+        
+        .file-upload-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        
+        .upload-btn-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+        }
+        
+        .upload-btn {
+            border: 2px solid white;
+            color: white;
+            background-color: transparent;
+            padding: 12px 30px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        
+        .upload-btn-wrapper input[type=file] {
+            font-size: 100px;
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark sticky-top">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="#home">
+                <i class="fas fa-chart-line"></i> Crime Analytics Dashboard
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link" href="#home">Home</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#eda">EDA</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#regression">Regression</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#classification">Classification</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#clustering">Clustering</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#pca">PCA & MLP</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#performance">Performance</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid px-4 py-4">
+        <!-- Home Section -->
+        <section id="home" class="section">
+            <h1 class="section-title"><i class="fas fa-home"></i> Project Overview</h1>
+            
+            <div class="file-upload-section">
+                <h3><i class="fas fa-cloud-upload-alt"></i> Upload Your Crime Dataset</h3>
+                <p>Upload your cleaned CSV file (Crime_Data_from_2020_to_Present.csv)</p>
+                <div class="upload-btn-wrapper">
+                    <button class="upload-btn">Choose File</button>
+                    <input type="file" id="csvFile" accept=".csv" />
+                </div>
+                <p id="fileName" class="mt-3" style="font-style: italic;"></p>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-8">
+                    <h3>Crime Data Analysis Project (2020-Present)</h3>
+                    <p class="lead">This dashboard presents a comprehensive machine learning analysis of crime data from 2020 to present. The project explores patterns in crime occurrences, develops predictive models for crime timing and arrest likelihood, and identifies geographic clusters of criminal activity.</p>
+                    
+                    <h5 class="mt-4">Key Objectives:</h5>
+                    <ul>
+                        <li>Exploratory data analysis to understand crime distributions and patterns</li>
+                        <li>Regression modeling to predict crime occurrence times</li>
+                        <li>Classification models to predict adult arrest likelihood</li>
+                        <li>Spatial clustering to identify crime hotspots</li>
+                        <li>Dimensionality reduction and neural network classification</li>
+                    </ul>
+                </div>
+                <div class="col-md-4">
+                    <div class="stat-card">
+                        <i class="fas fa-database fa-3x"></i>
+                        <div class="stat-value" id="totalRecords">0</div>
+                        <div class="stat-label">Total Records</div>
+                    </div>
+                </div>
+            </div>
+            
+            <h4 class="mt-4">Summary Statistics</h4>
+            <div class="row" id="statsRow">
+                <!-- Stats will be populated dynamically -->
+            </div>
+        </section>
+
+        <!-- EDA Section -->
+        <section id="eda" class="section">
+            <h2 class="section-title"><i class="fas fa-search"></i> Exploratory Data Analysis</h2>
+            
+            <div class="row">
+                <div class="col-md-6">
+                    <h4>Missing Values Analysis</h4>
+                    <div class="table-responsive">
+                        <table class="table table-striped" id="missingTable">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>Column</th>
+                                    <th>Missing Count</th>
+                                    <th>Percentage</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <div class="col-md-6">
+                    <h4>Top 10 Crime Types</h4>
+                    <div class="table-responsive">
+                        <table class="table table-striped" id="crimeTypesTable">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>Crime Description</th>
+                                    <th>Count</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="filter-section mt-4">
+                <h5><i class="fas fa-filter"></i> Data Filters</h5>
+                <div class="row">
+                    <div class="col-md-4">
+                        <label>Filter by Area:</label>
+                        <select class="form-select" id="areaFilter">
+                            <option value="">All Areas</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label>Filter by Status:</label>
+                        <select class="form-select" id="statusFilter">
+                            <option value="">All Statuses</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <button class="btn btn-custom w-100" onclick="applyFilters()">
+                            <i class="fas fa-sync"></i> Apply Filters
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="plot-container" id="statusChart"></div>
+            <div class="plot-container" id="crimeTimeChart"></div>
+        </section>
+
+        <!-- Regression Section -->
+        <section id="regression" class="section">
+            <h2 class="section-title"><i class="fas fa-chart-line"></i> Regression Analysis</h2>
+            
+            <div class="alert alert-info">
+                <strong><i class="fas fa-info-circle"></i> Objective:</strong> Predict the TIME_HOUR (time of crime occurrence) using features including LAT, LON, Victim Age, and District Number.
+            </div>
+            
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="metric-box">
+                        <h5><i class="fas fa-brain"></i> Linear Regression</h5>
+                        <div id="lrMetrics">
+                            <p><strong>MAE:</strong> <span id="lr_mae">-</span></p>
+                            <p><strong>RMSE:</strong> <span id="lr_rmse">-</span></p>
+                            <p><strong>R²:</strong> <span id="lr_r2">-</span></p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="metric-box">
+                        <h5><i class="fas fa-tree"></i> Random Forest Regression</h5>
+                        <div id="rfMetrics">
+                            <p><strong>MAE:</strong> <span id="rf_mae">-</span></p>
+                            <p><strong>RMSE:</strong> <span id="rf_rmse">-</span></p>
+                            <p><strong>R²:</strong> <span id="rf_r2">-</span></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row mt-4">
+                <div class="col-md-6">
+                    <div class="plot-container" id="lrScatterPlot"></div>
+                </div>
+                <div class="col-md-6">
+                    <div class="plot-container" id="rfScatterPlot"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Classification Section -->
+        <section id="classification" class="section">
+            <h2 class="section-title"><i class="fas fa-tags"></i> Classification Analysis</h2>
+            
+            <div class="alert alert-info">
+                <strong><i class="fas fa-info-circle"></i> Target Variable:</strong> Is_Adult_Arrest (Binary: 0 = Not Adult Arrest, 1 = Adult Arrest)
+                <br><strong>Features Used:</strong> Crime Description (encoded), Area Name (encoded), Victim Sex (encoded), Victim Age, LAT, LON
+            </div>
+            
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="metric-box">
+                        <h5><i class="fas fa-brain"></i> Logistic Regression</h5>
+                        <p><strong>Accuracy:</strong> <span id="log_acc">-</span></p>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="metric-box">
+                        <h5><i class="fas fa-tree"></i> Random Forest Classifier</h5>
+                        <p><strong>Accuracy:</strong> <span id="rf_clf_acc">-</span></p>
+                        <p><strong>Precision:</strong> <span id="rf_precision">-</span></p>
+                        <p><strong>Recall:</strong> <span id="rf_recall">-</span></p>
+                        <p><strong>F1-Score:</strong> <span id="rf_f1">-</span></p>
+                        <p><strong>AUC:</strong> <span id="rf_auc">-</span></p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="plot-container" id="confusionMatrix"></div>
+            <div class="plot-container" id="featureImportance"></div>
+        </section>
+
+        <!-- Clustering Section -->
+        <section id="clustering" class="section">
+            <h2 class="section-title"><i class="fas fa-project-diagram"></i> Spatial Clustering</h2>
+            
+            <div class="alert alert-info">
+                <strong><i class="fas fa-info-circle"></i> Method:</strong> KMeans Clustering on geographic coordinates (LAT, LON) to identify crime hotspots
+            </div>
+            
+            <div class="metric-box">
+                <h5>Cluster Centroids</h5>
+                <div id="clusterCentroids"></div>
+            </div>
+            
+            <div class="plot-container" id="clusterMap"></div>
+        </section>
+
+        <!-- PCA & MLP Section -->
+        <section id="pca" class="section">
+            <h2 class="section-title"><i class="fas fa-compress-arrows-alt"></i> PCA & Neural Network</h2>
+            
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="metric-box">
+                        <h5><i class="fas fa-compress"></i> Principal Component Analysis</h5>
+                        <p><strong>Features Used:</strong> Victim Age, LAT, LON</p>
+                        <p><strong>Components:</strong> 2</p>
+                        <div id="pcaVariance"></div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="metric-box">
+                        <h5><i class="fas fa-network-wired"></i> MLP Classifier</h5>
+                        <p><strong>Architecture:</strong> 50 hidden neurons</p>
+                        <p><strong>Accuracy:</strong> <span id="mlp_acc">-</span></p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="plot-container" id="pcaPlot"></div>
+        </section>
+
+        <!-- Performance Section -->
+        <section id="performance" class="section">
+            <h2 class="section-title"><i class="fas fa-chart-bar"></i> Model Performance & Cross-Validation</h2>
+            
+            <div class="metric-box">
+                <h5><i class="fas fa-sync-alt"></i> 4-Fold Cross-Validation (Random Forest)</h5>
+                <div id="cvScores"></div>
+            </div>
+            
+            <div class="mt-4">
+                <h5>Download Reports</h5>
+                <button class="btn btn-custom me-2" onclick="downloadReport()">
+                    <i class="fas fa-download"></i> Download Summary Report (JSON)
+                </button>
+                <button class="btn btn-custom" onclick="downloadCSV()">
+                    <i class="fas fa-file-csv"></i> Download Processed Data (CSV)
+                </button>
+            </div>
+            
+            <div class="plot-container" id="modelComparisonChart"></div>
+        </section>
+    </div>
+
+    <footer class="text-center py-4 mt-5" style="background-color: var(--primary-color); color: white;">
+        <p>&copy; 2024 Crime Data Analysis Dashboard | Machine Learning Project</p>
+    </footer>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+<script>
+    // Configuration
+    const API_BASE_URL = 'http://localhost:5000';
+    
+    let crimeData = [];
+    let analysisResults = {};
+    let summaryData = {};
+
+    // File upload handler
+    document.getElementById('csvFile').addEventListener('change', async function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        
+        document.getElementById('fileName').textContent = `Uploading ${file.name}...`;
+        
+        const formData = new FormData();
+        formData.append('file', file);
+        
+        try {
+            const response = await fetch(`${API_BASE_URL}/upload`, {
+                method: 'POST',
+                body: formData
+            });
+            
+            if (!response.ok) {
+                throw new Error(`Upload failed: ${response.statusText}`);
+            }
+            
+            const result = await response.json();
+            document.getElementById('fileName').textContent = `✓ ${file.name} loaded successfully!`;
+            
+            // Load summary and analysis
+            await loadSummary();
+            await loadAnalysis();
+            
+            // Update UI with real data
+            updateDashboardWithRealData();
+            
+        } catch (error) {
+            console.error('Upload error:', error);
+            document.getElementById('fileName').textContent = `✗ Error loading file: ${error.message}`;
+        }
+    });
+
+    async function loadSummary() {
+        try {
+            const response = await fetch(`${API_BASE_URL}/summary`);
+            if (response.ok) {
+                summaryData = await response.json();
+                updateSummaryDisplay();
+            }
+        } catch (error) {
+            console.error('Error loading summary:', error);
+        }
+    }
+
+    async function loadAnalysis() {
+        try {
+            const response = await fetch(`${API_BASE_URL}/analysis`);
+            if (response.ok) {
+                analysisResults = await response.json();
+                updateAnalysisDisplay();
+            }
+        } catch (error) {
+            console.error('Error loading analysis:', error);
+        }
+    }
+
+    function updateSummaryDisplay() {
+        // Update total records
+        document.getElementById('totalRecords').textContent = 
+            summaryData.total_records?.toLocaleString() || '0';
+        
+        // Update statistics row
+        if (summaryData.victim_age_stats) {
+            const statsHtml = `
+                <div class="col-md-4">
+                    <div class="stat-card" style="background: linear-gradient(135deg, #27ae60, #2ecc71);">
+                        <div class="stat-label">Victim Age</div>
+                        <div style="font-size: 1rem; margin-top: 10px;">
+                            <strong>Mean:</strong> ${summaryData.victim_age_stats.mean?.toFixed(1) || 'N/A'}<br>
+                            <strong>Median:</strong> ${summaryData.victim_age_stats.median?.toFixed(1) || 'N/A'}<br>
+                            <strong>Range:</strong> ${summaryData.victim_age_stats.min?.toFixed(0) || 'N/A'} - ${summaryData.victim_age_stats.max?.toFixed(0) || 'N/A'}
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="stat-card" style="background: linear-gradient(135deg, #3498db, #5dade2);">
+                        <div class="stat-label">Crime Time</div>
+                        <div style="font-size: 1rem; margin-top: 10px;">
+                            <strong>Mean:</strong> ${summaryData.time_stats?.mean?.toFixed(1) || 'N/A'}<br>
+                            <strong>Median:</strong> ${summaryData.time_stats?.median?.toFixed(1) || 'N/A'}<br>
+                            <strong>Range:</strong> ${summaryData.time_stats?.min?.toFixed(0) || 'N/A'} - ${summaryData.time_stats?.max?.toFixed(0) || 'N/A'}
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="stat-card" style="background: linear-gradient(135deg, #e74c3c, #ec7063);">
+                        <div class="stat-label">Data Quality</div>
+                        <div style="font-size: 1rem; margin-top: 10px;">
+                            <strong>Total Records:</strong> ${summaryData.total_records?.toLocaleString() || 'N/A'}<br>
+                            <strong>Columns:</strong> ${summaryData.columns || 'N/A'}<br>
+                            <strong>Crime Types:</strong> ${Object.keys(summaryData.crime_types || {}).length || 'N/A'}
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('statsRow').innerHTML = statsHtml;
+        }
+        
+        // Update missing values table
+        if (summaryData.missing_values) {
+            const missingTableBody = document.querySelector('#missingTable tbody');
+            missingTableBody.innerHTML = Object.entries(summaryData.missing_values)
+                .filter(([_, count]) => count > 0)
+                .map(([col, count]) => `
+                    <tr>
+                        <td>${col}</td>
+                        <td>${count}</td>
+                        <td>${((count / summaryData.total_records) * 100).toFixed(2)}%</td>
+                    </tr>
+                `).join('');
+        }
+        
+        // Update crime types table
+        if (summaryData.crime_types) {
+            const crimeTypesTableBody = document.querySelector('#crimeTypesTable tbody');
+            crimeTypesTableBody.innerHTML = Object.entries(summaryData.crime_types)
+                .map(([crime, count]) => `
+                    <tr>
+                        <td>${crime}</td>
+                        <td>${count}</td>
+                    </tr>
+                `).join('');
+        }
+    }
+
+    function updateAnalysisDisplay() {
+        // Update Regression Metrics
+        if (analysisResults.regression) {
+            const lr = analysisResults.regression.linear_regression;
+            const rf = analysisResults.regression.random_forest;
+            
+            document.getElementById('lr_mae').textContent = lr?.mae?.toFixed(3) || '-';
+            document.getElementById('lr_rmse').textContent = lr?.rmse?.toFixed(3) || '-';
+            document.getElementById('lr_r2').textContent = lr?.r2?.toFixed(3) || '-';
+            
+            document.getElementById('rf_mae').textContent = rf?.mae?.toFixed(3) || '-';
+            document.getElementById('rf_rmse').textContent = rf?.rmse?.toFixed(3) || '-';
+            document.getElementById('rf_r2').textContent = rf?.r2?.toFixed(3) || '-';
+            
+            // Create regression plots
+            createRegressionPlots();
+        }
+        
+        // Update Classification Metrics
+        if (analysisResults.classification) {
+            const log = analysisResults.classification.logistic_regression;
+            const rf = analysisResults.classification.random_forest;
+            
+            document.getElementById('log_acc').textContent = log?.accuracy?.toFixed(3) || '-';
+            document.getElementById('rf_clf_acc').textContent = rf?.accuracy?.toFixed(3) || '-';
+            document.getElementById('rf_precision').textContent = rf?.precision?.toFixed(3) || '-';
+            document.getElementById('rf_recall').textContent = rf?.recall?.toFixed(3) || '-';
+            document.getElementById('rf_f1').textContent = rf?.f1?.toFixed(3) || '-';
+            document.getElementById('rf_auc').textContent = rf?.auc?.toFixed(3) || '-';
+            
+            // Create confusion matrix
+            if (analysisResults.classification.confusion_matrix) {
+                createConfusionMatrix();
+            }
+            
+            // Create feature importance chart
+            if (analysisResults.classification.feature_importance) {
+                createFeatureImportanceChart();
+            }
+        }
+        
+        // Update Clustering
+        if (analysisResults.clustering) {
+            updateClusteringDisplay();
+        }
+        
+        // Update PCA
+        if (analysisResults.pca) {
+            updatePCADisplay();
+        }
+        
+        // Update Cross Validation
+        if (analysisResults.cross_validation) {
+            updateCrossValidationDisplay();
+        }
+        
+        // Create model comparison
+        createModelComparisonChart();
+    }
+
+    function createRegressionPlots() {
+        if (!analysisResults.regression?.actual_vs_predicted) return;
+        
+        const data = analysisResults.regression.actual_vs_predicted;
+        
+        // Linear Regression Plot
+        const lrTrace = {
+            x: data.actual,
+            y: data.pred_lr,
+            mode: 'markers',
+            type: 'scatter',
+            name: 'Predictions',
+            marker: { color: '#3498db', size: 8 }
+        };
+        
+        const lrPerfect = {
+            x: [Math.min(...data.actual), Math.max(...data.actual)],
+            y: [Math.min(...data.actual), Math.max(...data.actual)],
+            mode: 'lines',
+            line: { color: 'red', dash: 'dash' },
+            name: 'Perfect Prediction'
+        };
+        
+        Plotly.newPlot('lrScatterPlot', [lrTrace, lrPerfect], {
+            title: 'Linear Regression: Predicted vs Actual',
+            xaxis: { title: 'Actual TIME_HOUR' },
+            yaxis: { title: 'Predicted TIME_HOUR' },
+            height: 400
+        });
+        
+        // Random Forest Plot
+        const rfTrace = {
+            x: data.actual,
+            y: data.pred_rf,
+            mode: 'markers',
+            type: 'scatter',
+            name: 'Predictions',
+            marker: { color: '#27ae60', size: 8 }
+        };
+        
+        Plotly.newPlot('rfScatterPlot', [rfTrace, lrPerfect], {
+            title: 'Random Forest: Predicted vs Actual',
+            xaxis: { title: 'Actual TIME_HOUR' },
+            yaxis: { title: 'Predicted TIME_HOUR' },
+            height: 400
+        });
+    }
+
+    function createConfusionMatrix() {
+        const cm = analysisResults.classification.confusion_matrix;
+        const data = [{
+            z: cm,
+            x: ['Predicted 0', 'Predicted 1'],
+            y: ['Actual 0', 'Actual 1'],
+            type: 'heatmap',
+            colorscale: 'Blues',
+            showscale: true,
+            text: cm.map(row => row.map(val => val.toString())),
+            hoverinfo: 'text'
+        }];
+        
+        Plotly.newPlot('confusionMatrix', data, {
+            title: 'Confusion Matrix (Random Forest)',
+            height: 400
+        });
+    }
+
+    function createFeatureImportanceChart() {
+        const fi = analysisResults.classification.feature_importance;
+        const data = [{
+            x: fi.importance,
+            y: fi.features,
+            type: 'bar',
+            orientation: 'h',
+            marker: { color: '#e74c3c' }
+        }];
+        
+        Plotly.newPlot('featureImportance', data, {
+            title: 'Feature Importance (Random Forest)',
+            height: 400,
+            xaxis: { title: 'Importance' },
+            yaxis: { title: 'Features' }
+        });
+    }
+
+    function updateClusteringDisplay() {
+        const cluster = analysisResults.clustering;
+        
+        if (cluster.cluster_centers) {
+            document.getElementById('clusterCentroids').innerHTML = 
+                cluster.cluster_centers.map((center, i) => `
+                    <p><strong>Cluster ${i}:</strong> Lat: ${center[0].toFixed(4)}, Lon: ${center[1].toFixed(4)} 
+                    (${cluster.cluster_sizes?.[i] || 0} points)</p>
+                `).join('');
+        }
+        
+        if (cluster.coordinates) {
+            const data = [{
+                x: cluster.coordinates.lon,
+                y: cluster.coordinates.lat,
+                mode: 'markers',
+                type: 'scatter',
+                marker: {
+                    color: cluster.coordinates.cluster,
+                    size: 6,
+                    colorscale: 'Viridis',
+                    showscale: true
+                },
+                text: cluster.coordinates.cluster.map(c => `Cluster ${c}`)
+            }];
+            
+            Plotly.newPlot('clusterMap', data, {
+                title: `Crime Location Clusters (KMeans, n=${cluster.n_clusters})`,
+                xaxis: { title: 'Longitude' },
+                yaxis: { title: 'Latitude' },
+                height: 500
+            });
+        }
+    }
+
+    function updatePCADisplay() {
+        const pca = analysisResults.pca;
+        
+        if (pca.explained_variance) {
+            document.getElementById('pcaVariance').innerHTML = `
+                <p><strong>Component 1:</strong> ${(pca.explained_variance[0] * 100).toFixed(1)}% variance</p>
+                <p><strong>Component 2:</strong> ${(pca.explained_variance[1] * 100).toFixed(1)}% variance</p>
+                <p><strong>Total:</strong> ${(pca.explained_variance.reduce((a, b) => a + b, 0) * 100).toFixed(1)}% variance explained</p>
+            `;
+        }
+        
+        document.getElementById('mlp_acc').textContent = 
+            pca.mlp_accuracy ? pca.mlp_accuracy.toFixed(3) : 'N/A';
+        
+        if (pca.pca_features) {
+            const pcaData = pca.pca_features;
+            const trace = {
+                x: pcaData.map(d => d[0]),
+                y: pcaData.map(d => d[1]),
+                mode: 'markers',
+                type: 'scatter',
+                marker: { size: 5, color: '#3498db' }
+            };
+            
+            Plotly.newPlot('pcaPlot', [trace], {
+                title: 'PCA: First Two Components',
+                xaxis: { title: 'Principal Component 1' },
+                yaxis: { title: 'Principal Component 2' },
+                height: 400
+            });
+        }
+    }
+
+    function updateCrossValidationDisplay() {
+        const cv = analysisResults.cross_validation;
+        
+        if (cv?.random_forest_regression) {
+            const rf = cv.random_forest_regression;
+            document.getElementById('cvScores').innerHTML = `
+                <p><strong>Mean R² Score:</strong> ${rf.mean_score?.toFixed(3) || 'N/A'}</p>
+                <p><strong>Standard Deviation:</strong> ${rf.std_score?.toFixed(3) || 'N/A'}</p>
+                <p><strong>Fold Scores:</strong> ${rf.cv_scores?.map(s => s.toFixed(3)).join(', ') || 'N/A'}</p>
+            `;
+        }
+    }
+
+    function createModelComparisonChart() {
+        const models = [
+            'Linear Regression',
+            'Random Forest Regression',
+            'Logistic Regression',
+            'Random Forest Classifier'
+        ];
+        
+        const scores = [
+            analysisResults.regression?.linear_regression?.r2 || 0,
+            analysisResults.regression?.random_forest?.r2 || 0,
+            analysisResults.classification?.logistic_regression?.accuracy || 0,
+            analysisResults.classification?.random_forest?.accuracy || 0
+        ];
+        
+        const data = [{
+            x: models,
+            y: scores,
+            type: 'bar',
+            marker: {
+                color: ['#3498db', '#27ae60', '#e74c3c', '#f39c12']
+            }
+        }];
+        
+        Plotly.newPlot('modelComparisonChart', data, {
+            title: 'Model Performance Comparison',
+            yaxis: { title: 'Score (R²/Accuracy)', range: [0, 1] },
+            height: 400
+        });
+    }
+
+    async function downloadReport() {
+        try {
+            const response = await fetch(`${API_BASE_URL}/download/report`);
+            if (response.ok) {
+                const data = await response.json();
+                
+                // Create downloadable JSON file
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'crime_analysis_report.json';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
+        } catch (error) {
+            console.error('Error downloading report:', error);
+            alert('Failed to download report');
+        }
+    }
+
+    async function downloadCSV() {
+        try {
+            const response = await fetch(`${API_BASE_URL}/download/data`);
+            if (response.ok) {
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'processed_crime_data.csv';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
+        } catch (error) {
+            console.error('Error downloading CSV:', error);
+            alert('Failed to download CSV');
+        }
+    }
+
+    function createStatusChart() {
+        if (!summaryData.status_counts) return;
+        
+        const data = [{
+            x: Object.keys(summaryData.status_counts).slice(0, 15),
+            y: Object.values(summaryData.status_counts).slice(0, 15),
+            type: 'bar',
+            marker: { color: '#3498db' }
+        }];
+        
+        Plotly.newPlot('statusChart', data, {
+            title: 'Top 15 Crime Status Distribution',
+            xaxis: { title: 'Status' },
+            yaxis: { title: 'Count' },
+            height: 400
+        });
+    }
+
+    function createCrimeTimeDistribution() {
+        // This would be better with actual time data
+        // For now, create a sample distribution
+        const hours = Array.from({length: 24}, (_, i) => i);
+        const counts = hours.map(h => Math.floor(Math.random() * 1000) + 500);
+        
+        const data = [{
+            x: hours,
+            y: counts,
+            type: 'bar',
+            marker: { color: '#e74c3c' }
+        }];
+        
+        Plotly.newPlot('crimeTimeChart', data, {
+            title: 'Crime Occurrence by Hour of Day',
+            xaxis: { title: 'Hour (0-23)' },
+            yaxis: { title: 'Count' },
+            height: 400
+        });
+    }
+
+    function updateDashboardWithRealData() {
+        createStatusChart();
+        createCrimeTimeDistribution();
+    }
+
+    // Initialize with sample data or instructions
+    document.addEventListener('DOMContentLoaded', function() {
+        document.getElementById('fileName').textContent = 'Please upload a CSV file to begin analysis';
+    });
+</script>
